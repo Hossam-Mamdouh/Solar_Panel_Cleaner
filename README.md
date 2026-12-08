@@ -3,12 +3,44 @@
 ## Overview
 An automated solar panel cleaning system controlled via IR remote and RF communication. The system uses Arduino Uno to control DC motors for moving a cleaning mechanism up and down across solar panels.
 
+## Project Photo
+
+![Solar Panel Cleaner](Photos/Solar_Panel_Cleaner.png)
+
 ## Features
 - **IR Remote Control**: Control the system using standard IR remote commands
 - **RF Communication**: Wireless communication for remote monitoring and control
 - **Variable Speed Control**: Adjustable cleaning speed using potentiometer input
 - **Dual Motor Control**: Coordinated movement of two DC motors for cleaning mechanism
 - **Real-time Feedback**: Serial monitor output for system status and debugging
+
+## System Schematics
+
+### Transmitter Circuit
+
+The transmitter combines an IR receiver, RF ASK transmitter, status LED, potentiometer, and motor driver inputs.
+
+![RF Transmitter Schematic](RF_Transmitter/Schematic_Diagram/RF_Tranmitter.jpg)
+
+### Receiver Circuit
+
+The receiver decodes the RF commands and controls two stepper-motor direction signals plus a shared step signal.
+
+![RF Receiver Schematic](RF_Receiver/Schematic_Diagram/RF_Receiver.jpg)
+
+### Arduino Reference Images
+
+| Arduino Reference 1 | Arduino Reference 2 |
+|---|---|
+| ![Arduino 1](Schematics/Arduino_1.jpg) | ![Arduino 2](Schematics/Arduino_2.jpg) |
+
+```mermaid
+flowchart LR
+    IR["IR remote"] -->|NEC signal| TX["Arduino Uno<br/>RF transmitter"]
+    POT["Potentiometer"] --> TX
+    TX -->|RF D / U / R / L| RX["Arduino Uno<br/>RF receiver"]
+    RX --> MOTORS["Stepper motors"]
+```
 
 ## Hardware Components
 
