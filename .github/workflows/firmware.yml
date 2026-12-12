@@ -1,0 +1,103 @@
+name: PlatformIO Firmware CI/CD
+
+on:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: RF_Receiver
+            environment: uno
+          - project: RF_Transmitter
+            environment: uno
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+
+      - name: Build firmware
+        working-directory: ${{ matrix.project }}
+        run: pio run -e ${{ matrix.environment }}
+
+      - name: Stage release firmware
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_hex="${{ matrix.project }}/.pio/build/${{ matrix.environment }}/firmware.hex"
+          test -f "$source_hex"
+          mkdir -p release
+          cp "$source_hex" "release/${{ matrix.project }}-${{ matrix.environment }}.hex"
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.project }}-firmware
+          path: release/*.hex
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download firmware artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*-firmware"
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t assets < <(find release-assets -type f -name "*.hex")
+          test "${#assets[@]}" -gt 0
+          printf 'Release assets:\n'
+          printf '  %s\n' "${assets[@]}"
+
+      - name: Publish or update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t assets < <(find release-assets -type f -name "*.hex")
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "Solar Panel Cleaner $TAG"
+          else
+            gh release create "$TAG" --title "Solar Panel Cleaner $TAG" --generate-notes
+          fi
+
+          gh release upload "$TAG" "${assets[@]}" --clobber
